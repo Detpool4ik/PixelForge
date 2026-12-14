@@ -70,10 +70,10 @@ object ImageProcessor {
         for (i in pixels.indices) {
             val pixel = pixels[i]
             val rgb = pixel and 0xFFFFFF
-            val nearest = cache[rgb] ?: run {
-                val best = PixelLogic.nearest(pixel, colors) and 0xFFFFFF
-                if (cache.size < 65536) cache[rgb] = best
-                best
+            var nearest = cache[rgb]
+            if (nearest == null) {
+                nearest = PixelLogic.nearest(pixel, colors) and 0xFFFFFF
+                if (cache.size < 65536) cache[rgb] = nearest
             }
             pixels[i] = (pixel and 0xFF000000.toInt()) or (nearest and 0xFFFFFF)
         }

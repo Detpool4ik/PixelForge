@@ -22,7 +22,7 @@ class ProjectStore(private val context: Context): SQLiteOpenHelper(context, "pro
     }
     private fun file(id: String): String? = readableDatabase.query("projects", arrayOf("file"), "id=?", arrayOf(id), null, null, null).use { if (it.moveToFirst()) it.getString(0) else null }
     fun save(id: String?, name: String, bitmap: Bitmap): String {
-        val key = id ?: UUID.randomUUID().toString()
+        val key = if (id == null) UUID.randomUUID().toString() else id
         val old = file(key)
         val target = File(context.filesDir, UUID.randomUUID().toString() + ".png")
         try {
@@ -30,14 +30,17 @@ class ProjectStore(private val context: Context): SQLiteOpenHelper(context, "pro
             val values = ContentValues().apply { put("id", key); put("name", name); put("updated", System.currentTimeMillis()); put("file", target.name) }
             check(writableDatabase.insertWithOnConflict("projects", null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
         } catch (e: Exception) { target.delete(); throw e }
-        old?.let { File(context.filesDir, it).delete() }
+        if (old != null) File(context.filesDir, old).delete()
         return key
     }
     fun open(project: Project): LoadedImage {
-        val f = File(context.filesDir, file(project.id) ?: error("Проект не найден"))
-        val bitmap = BitmapFactory.decodeFile(f.path) ?: error("Не удалось открыть проект")
+        val filename = file(project.id)
+        if (filename == null) error("Проект не найден")
+        val f = File(context.filesDir, filename)
+        val bitmap = BitmapFactory.decodeFile(f.path)
+        if (bitmap == null) error("Не удалось открыть проект")
         return LoadedImage(bitmap, project.name, "PNG", f.length(), bitmap.width, bitmap.height)
     }
     fun rename(id: String, name: String) { require(name.isNotBlank()); writableDatabase.update("projects", ContentValues().apply { put("name", name); put("updated", System.currentTimeMillis()) }, "id=?", arrayOf(id)) }
-    fun delete(id: String) { val old = file(id); writableDatabase.delete("projects", "id=?", arrayOf(id)); old?.let { File(context.filesDir, it).delete() } }
+    fun delete(id: String) { val old = file(id); writableDatabase.delete("projects", "id=?", arrayOf(id)); if (old != null) File(context.filesDir, old).delete() }
 }

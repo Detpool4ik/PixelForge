@@ -31,7 +31,8 @@ fun ProjectsDialog(store: ProjectStore, onClose: () -> Unit, onOpen: (Project) -
             if (error.isNotEmpty()) Text(error)
         }
     }, confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } })
-    selected?.let { p -> AlertDialog(onDismissRequest = { selected = null }, title = { Text("Изменить проект") }, text = { OutlinedTextField(name, { name = it }) }, confirmButton = {
+    val p = selected
+    if (p != null) { AlertDialog(onDismissRequest = { selected = null }, title = { Text("Изменить проект") }, text = { OutlinedTextField(name, { name = it }) }, confirmButton = {
         TextButton(enabled = name.isNotBlank(), onClick = { try { store.rename(p.id, name.trim()); onChanged(p.id); revision++; selected = null } catch (e: Exception) { error = e.message.orEmpty(); selected = null } }) { Text("Переименовать") }
     }, dismissButton = { TextButton(onClick = { try { store.delete(p.id); onChanged(p.id); revision++; selected = null } catch (e: Exception) { error = e.message.orEmpty(); selected = null } }) { Text("Удалить") } }) }
 }

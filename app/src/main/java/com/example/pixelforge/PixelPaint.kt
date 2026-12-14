@@ -87,7 +87,8 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                             var last=cell(down.position)
                             if(tool!="Пипетка") snapshot()
                             paint(last.first,last.second,null)
-                            do { val event=awaitPointerEvent(); val change=event.changes.firstOrNull{it.id==down.id} ?: break
+                            do { val event=awaitPointerEvent(); val change=event.changes.firstOrNull{it.id==down.id}
+                                if (change == null) break
                                 if(change.pressed && (tool=="Кисть" || tool=="Ластик")) { val pos=cell(change.position); if(pos!=last){paint(pos.first,pos.second,last);last=pos} }
                                 change.consume()
                             } while(change.pressed)

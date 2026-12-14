@@ -15,8 +15,9 @@ object ImageUtils {
         val resolver = context.contentResolver
         var name = "Изображение"
         var bytes = -1L
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-            null, null, null)?.use { cursor ->
+        val metadata = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null, null, null)
+        if (metadata != null) metadata.use { cursor ->
             if (cursor.moveToFirst()) {
                 if (!cursor.isNull(0)) name = cursor.getString(0)
                 if (!cursor.isNull(1)) bytes = cursor.getLong(1)
@@ -24,14 +25,20 @@ object ImageUtils {
         }
         // Сначала читаем только размеры, чтобы не переполнить память.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val boundsStream = resolver.openInputStream(uri)
+        if (boundsStream != null) boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Неподдерживаемое изображение" }
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: error("Не удалось открыть изображение")
-        return LoadedImage(bitmap, name, bounds.outMimeType ?: resolver.getType(uri) ?: "Неизвестен",
+        val stream = resolver.openInputStream(uri)
+        if (stream == null) error("Не удалось открыть изображение")
+        val bitmap = stream.use { BitmapFactory.decodeStream(it, null, options) }
+        if (bitmap == null) error("Не удалось открыть изображение")
+        var format = bounds.outMimeType
+        if (format == null) format = resolver.getType(uri)
+        if (format == null) format = "Неизвестен"
+        return LoadedImage(bitmap, name, format,
             bytes, bounds.outWidth, bounds.outHeight)
     }
     // Экспорт рабочей копии без сглаживания пикселей.
@@ -45,7 +52,8 @@ object ImageUtils {
                 Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
             else -> Bitmap.CompressFormat.PNG
         }
-        val output = context.contentResolver.openOutputStream(uri) ?: error("Не удалось открыть файл")
+        val output = context.contentResolver.openOutputStream(uri)
+        if (output == null) error("Не удалось открыть файл")
         output.use { check(scaled.compress(codec, quality, it)) { "Ошибка сохранения" } }
     }
 }

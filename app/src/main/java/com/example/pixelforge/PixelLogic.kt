@@ -12,7 +12,8 @@ object PixelLogic {
     }
     fun stroke(next:IntArray,w:Int,h:Int,x:Int,y:Int,previous:Pair<Int,Int>?,brush:Int,color:Int) {
         if(x !in 0 until w || y !in 0 until h) return
-            val (px,py) = previous ?: (x to y)
+            val px = if (previous == null) x else previous.first
+            val py = if (previous == null) y else previous.second
             val steps = max(abs(x-px),abs(y-py)).coerceAtLeast(1)
             for (i in 0..steps) {
                 val cx = (px+(x-px)*i.toFloat()/steps).roundToInt(); val cy = (py+(y-py)*i.toFloat()/steps).roundToInt()
