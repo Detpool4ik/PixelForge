@@ -1,0 +1,51 @@
+PASS fill uniform 1
+PASS fill uniform 2
+PASS fill uniform 3
+PASS fill uniform 4
+PASS fill uniform 5
+PASS fill uniform 6
+PASS fill uniform 7
+PASS fill uniform 8
+PASS fill uniform 9
+PASS fill uniform 10
+PASS fill boundary 2
+PASS fill boundary 3
+PASS fill boundary 4
+PASS fill boundary 5
+PASS fill boundary 6
+PASS fill boundary 7
+PASS fill boundary 8
+PASS fill boundary 9
+PASS fill boundary 10
+PASS stroke diagonal 1
+PASS stroke diagonal 2
+PASS stroke diagonal 3
+PASS stroke diagonal 4
+PASS stroke diagonal 5
+PASS stroke diagonal 6
+PASS stroke diagonal 7
+PASS stroke diagonal 8
+PASS stroke diagonal 9
+PASS stroke diagonal 10
+PASS brush clipping 1
+PASS brush clipping 2
+PASS brush clipping 3
+PASS brush clipping 4
+PASS brush clipping 5
+PASS brush clipping 6
+PASS brush clipping 7
+PASS brush clipping 8
+PASS erase transparency
+PASS fill same color
+PASS fill outside
+PASS stroke outside
+PASS nearest gray 0
+PASS nearest gray 1
+PASS nearest gray 64
+PASS nearest gray 127
+PASS nearest gray 128
+PASS nearest gray 192
+PASS nearest gray 254
+PASS nearest gray 255
+PASS nearest alpha
+TOTAL 50 passed
