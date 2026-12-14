@@ -40,15 +40,26 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
     var toolsOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
-    fun snapshot() { undo.add(pixels.copyOf()); if (undo.size > 10) undo.removeAt(0); redo.clear() }
+    // Запоминаем картинку до изменения.
+    fun snapshot() {
+        undo.add(pixels.copyOf())
+        if (undo.size > 10) undo.removeAt(0)
+        redo.clear()
+    }
     fun paint(x: Int,y: Int, previous: Pair<Int,Int>?) {
         if (x !in 0 until w || y !in 0 until h) return
-        if (tool == "Пипетка") { color = pixels[y*w+x]; hex = "%06X".format(color and 0xFFFFFF); return }
+        if (tool == "Пипетка") {
+            val index = y * w + x
+            color = pixels[index]
+            hex = "%06X".format(color and 0xFFFFFF)
+            return
+        }
         val next = pixels.copyOf()
         if (tool == "Заливка") {
             PixelLogic.fill(next,w,h,x,y,color)
         } else {
-            PixelLogic.stroke(next,w,h,x,y,previous,brush,if(tool == "Ластик") 0 else color)
+            val paintColor = if (tool == "Ластик") 0 else color
+            PixelLogic.stroke(next, w, h, x, y, previous, brush, paintColor)
         }
         pixels = next
     }
@@ -77,13 +88,20 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                 IconButton(onClick={grid=!grid}) { ForgeIcon("grid", "Сетка") }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF777777))) {
-                val scale = min(maxWidth.value/w,maxHeight.value/h)*zoom
+                val widthScale = maxWidth.value / w
+                val heightScale = maxHeight.value / h
+                val scale = min(widthScale, heightScale) * zoom
                 val hs=rememberScrollState(); val vs=rememberScrollState()
                 Box(Modifier.fillMaxSize().horizontalScroll(hs,enabled=pan).verticalScroll(vs,enabled=pan)) {
                     val input = if(pan) Modifier else Modifier.pointerInput(tool,brush,color,w,h) {
                         awaitEachGesture {
                             val down=awaitFirstDown(); down.consume()
-                            fun cell(p: Offset)= ((p.x/size.width*w).toInt().coerceIn(0,w-1)) to ((p.y/size.height*h).toInt().coerceIn(0,h-1))
+                            // Переводим координаты касания в номер клетки.
+                            fun cell(p: Offset): Pair<Int, Int> {
+                                val column = (p.x / size.width * w).toInt()
+                                val row = (p.y / size.height * h).toInt()
+                                return Pair(column.coerceIn(0, w - 1), row.coerceIn(0, h - 1))
+                            }
                             var last=cell(down.position)
                             if(tool!="Пипетка") snapshot()
                             paint(last.first,last.second,null)
@@ -96,7 +114,19 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                     }
                     Canvas(Modifier.requiredSize((w*scale).dp,(h*scale).dp).then(input)) {
                         drawImage(bitmap.asImageBitmap(),dstSize=IntSize(size.width.roundToInt().coerceAtLeast(1),size.height.roundToInt().coerceAtLeast(1)),filterQuality=FilterQuality.None)
-                        if(grid && size.width/w>=5 && size.height/h>=5){ for(x in 0..w){val a=x*size.width/w;drawLine(Color.Black.copy(alpha=.3f),Offset(a,0f),Offset(a,size.height))};for(y in 0..h){val a=y*size.height/h;drawLine(Color.Black.copy(alpha=.3f),Offset(0f,a),Offset(size.width,a))} }
+                        val cellWidth = size.width / w
+                        val cellHeight = size.height / h
+                        if (grid && cellWidth >= 5 && cellHeight >= 5) {
+                            val lineColor = Color.Black.copy(alpha = 0.3f)
+                            for (x in 0..w) {
+                                val position = x * cellWidth
+                                drawLine(lineColor, Offset(position, 0f), Offset(position, size.height))
+                            }
+                            for (y in 0..h) {
+                                val position = y * cellHeight
+                                drawLine(lineColor, Offset(0f, position), Offset(size.width, position))
+                            }
+                        }
                     }
                 }
             }

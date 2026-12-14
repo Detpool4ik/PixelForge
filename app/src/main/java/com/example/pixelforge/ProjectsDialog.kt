@@ -20,13 +20,13 @@ fun ProjectsDialog(store: ProjectStore, onClose: () -> Unit, onOpen: (Project) -
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
             OutlinedTextField(query, { query = it }, label = { Text("Поиск") })
             if (projects.isEmpty()) Text("Нет проектов")
-            projects.forEach { p ->
+            for (p in projects) {
                 Text(p.name, style = MaterialTheme.typography.titleMedium)
                 Row {
                     TextButton(onClick = { onOpen(p) }) { Text("Открыть") }
                     TextButton(onClick = { selected = p; name = p.name }) { Text("Изменить") }
                 }
-                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
             }
             if (error.isNotEmpty()) Text(error)
         }

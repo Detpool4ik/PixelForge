@@ -11,15 +11,17 @@ object ImageProcessor {
     // Цветовые настройки применяются к уменьшенной картинке до увеличения.
     fun process(source: Bitmap, size: Int, brightness: Int, contrast: Int,
                 saturation: Int, grayscale: Boolean, palette: String = "Оригинал", limit: Int = 0, gridOnly: Boolean = false): Bitmap {
-        val small = Bitmap.createScaledBitmap(source,
-            (source.width / size).coerceAtLeast(1),
-            (source.height / size).coerceAtLeast(1), true)
-        val matrix = ColorMatrix().apply {
-            setSaturation(if (grayscale) 0f else saturation / 100f)
-        }
+        val width = maxOf(1, source.width / size)
+        val height = maxOf(1, source.height / size)
+        val small = Bitmap.createScaledBitmap(source, width, height, true)
+        val matrix = ColorMatrix()
+        val saturationFactor = if (grayscale) 0f else saturation / 100f
+        matrix.setSaturation(saturationFactor)
         // Контраст относительно среднего серого; яркость — смещение RGB.
         val factor = 1f + contrast / 100f
-        val offset = 128f * (1f - factor) + brightness * 2.55f
+        val contrastOffset = 128f * (1f - factor)
+        val brightnessOffset = brightness * 2.55f
+        val offset = contrastOffset + brightnessOffset
         matrix.postConcat(ColorMatrix(floatArrayOf(
             factor, 0f, 0f, 0f, offset,
             0f, factor, 0f, 0f, offset,
@@ -27,7 +29,8 @@ object ImageProcessor {
             0f, 0f, 0f, 1f, 0f
         )))
         val colored = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
-        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(matrix) }
+        val paint = Paint()
+        paint.colorFilter = ColorMatrixColorFilter(matrix)
         Canvas(colored).drawBitmap(small, 0f, 0f, paint)
         applyPalette(colored, palette, limit, grayscale)
         return if (gridOnly) colored else Bitmap.createScaledBitmap(colored, source.width, source.height, false)

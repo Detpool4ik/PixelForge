@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @Composable
 fun EditorScreen() {
@@ -97,7 +96,11 @@ fun EditorScreen() {
         return
     }
     Scaffold { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
+        val screenModifier = Modifier.fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp)
+        Column(screenModifier,
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("PixelForge", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
@@ -147,7 +150,12 @@ fun EditorScreen() {
                 }, confirmButton = { TextButton(onClick = { info = false }) { Text("Закрыть") } })
                 val preview = if (original || result == null) current.bitmap else result
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Image(androidx.compose.ui.graphics.painter.BitmapPainter(preview.asImageBitmap(), filterQuality = FilterQuality.None), "Предпросмотр", Modifier.fillMaxWidth().height(340.dp).padding(8.dp), contentScale = ContentScale.Fit)
+                    val painter = androidx.compose.ui.graphics.painter.BitmapPainter(
+                        preview.asImageBitmap(), filterQuality = FilterQuality.None)
+                    val previewModifier = Modifier.fillMaxWidth()
+                        .height(340.dp)
+                        .padding(8.dp)
+                    Image(painter, "Предпросмотр", previewModifier, contentScale = ContentScale.Fit)
                 }
                 if (result == null && !original) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
