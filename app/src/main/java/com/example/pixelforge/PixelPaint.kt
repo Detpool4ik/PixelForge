@@ -2,26 +2,17 @@ package com.example.pixelforge
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.*
+import kotlin.math.roundToInt
 
 @Composable
 fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) {
@@ -40,17 +31,31 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
     var color by remember { mutableIntStateOf(0xFF000000.toInt()) }
     var hex by remember { mutableStateOf("000000") }
     var brush by remember { mutableIntStateOf(1) }
-    var zoom by remember { mutableStateOf(1f) }
     var grid by remember { mutableStateOf(true) }
     var pan by remember { mutableStateOf(false) }
     var toolsOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
-    // Запоминаем картинку до изменения.
-    fun snapshot() {
-        undo.add(pixels.copyOf())
-        if (undo.size > 10) undo.removeAt(0)
-        redo.clear()
+    var beforeStroke by remember { mutableStateOf<IntArray?>(null) }
+
+    // Запоминаем рисунок до начала мазка.
+    fun startStroke() {
+        beforeStroke = pixels
+    }
+
+    // При масштабировании отменяем начатый мазок.
+    fun finishStroke(cancelled: Boolean) {
+        val previous = beforeStroke
+        if (previous != null) {
+            if (cancelled) {
+                pixels = previous
+            } else if (pixels !== previous) {
+                undo.add(previous)
+                if (undo.size > 10) undo.removeAt(0)
+                redo.clear()
+            }
+        }
+        beforeStroke = null
     }
     // Применяем выбранный инструмент к клетке.
     fun paint(x: Int,y: Int, previous: Pair<Int,Int>?) {
@@ -130,76 +135,18 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                 }
                 IconButton(onClick={grid=!grid}) { ForgeIcon("grid", "Сетка") }
             }
-            // Холст с масштабированием и перемещением.
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF777777))) {
-                val widthScale = maxWidth.value / w
-                val heightScale = maxHeight.value / h
-                val scale = min(widthScale, heightScale) * zoom
-                val hs = rememberScrollState()
-                val vs = rememberScrollState()
-                Box(Modifier.fillMaxSize().horizontalScroll(hs,enabled=pan).verticalScroll(vs,enabled=pan)) {
-                    val input = if(pan) Modifier else Modifier.pointerInput(tool,brush,color,w,h) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            down.consume()
-                            // Переводим координаты касания в номер клетки.
-                            fun cell(p: Offset): Pair<Int, Int> {
-                                val column = (p.x / size.width * w).toInt()
-                                val row = (p.y / size.height * h).toInt()
-                                return Pair(column.coerceIn(0, w - 1), row.coerceIn(0, h - 1))
-                            }
-                            var last=cell(down.position)
-                            if(tool!="Пипетка") snapshot()
-                            paint(last.first,last.second,null)
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change == null) break
-                                if (change.pressed && (tool == "Кисть" || tool == "Ластик")) {
-                                    val pos = cell(change.position)
-                                    if (pos != last) {
-                                        paint(pos.first, pos.second, last)
-                                        last = pos
-                                    }
-                                }
-                                change.consume()
-                            } while(change.pressed)
-                        }
-                    }
-                    Canvas(Modifier.requiredSize((w*scale).dp,(h*scale).dp).then(input)) {
-                        val canvasWidth = maxOf(1, size.width.roundToInt())
-                        val canvasHeight = maxOf(1, size.height.roundToInt())
-                        drawImage(
-                            bitmap.asImageBitmap(),
-                            dstSize = IntSize(canvasWidth, canvasHeight),
-                            filterQuality = FilterQuality.None
-                        )
-                        val cellWidth = size.width / w
-                        val cellHeight = size.height / h
-                        // Рисуем сетку, если клетки достаточно крупные.
-                        if (grid && cellWidth >= 5 && cellHeight >= 5) {
-                            val lineColor = Color.Black.copy(alpha = 0.3f)
-                            for (x in 0..w) {
-                                val position = x * cellWidth
-                                drawLine(lineColor, Offset(position, 0f), Offset(position, size.height))
-                            }
-                            for (y in 0..h) {
-                                val position = y * cellHeight
-                                drawLine(lineColor, Offset(0f, position), Offset(size.width, position))
-                            }
-                        }
-                    }
-                }
-            }
-            Row {
-                FilterChip(
-                    selected = grid,
-                    onClick = { grid = !grid },
-                    label = { Text("Сетка") }
-                )
-                Text("  Масштаб ${zoom.roundToInt()}×")
-            }
-            Slider(value=zoom,onValueChange={zoom=it},valueRange=1f..8f)
+            // Один палец рисует, два пальца меняют масштаб и положение.
+            PixelCanvas(
+                bitmap = bitmap,
+                grid = grid,
+                panMode = pan,
+                continuous = tool == "Кисть" || tool == "Ластик",
+                onStart = { startStroke() },
+                onPaint = { x, y, previous -> paint(x, y, previous) },
+                onFinish = { cancelled -> finishStroke(cancelled) },
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            Text("Два пальца — масштаб и перемещение")
             TextButton(onClick = { settingsOpen = !settingsOpen }) {
                 val title = if (settingsOpen) "Скрыть настройки кисти" else "Настройки кисти ▾"
                 Text(title)
