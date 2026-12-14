@@ -4,6 +4,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 object PixelLogic {
+    // Семь цветов радуги, используемых по кругу.
+    val rainbowColors = intArrayOf(
+        0xFFFF0000.toInt(), 0xFFFF7F00.toInt(), 0xFFFFFF00.toInt(),
+        0xFF00CC00.toInt(), 0xFF42AAFF.toInt(), 0xFF0000FF.toInt(),
+        0xFF8B00FF.toInt()
+    )
+
     // Заливка: обходим соседние клетки, пока их цвет совпадает с исходным.
     fun fill(next: IntArray, w: Int, h: Int, x: Int, y: Int, color: Int) {
         if (x < 0 || x >= w || y < 0 || y >= h) return
@@ -55,13 +62,47 @@ object PixelLogic {
             val centerX = (startX + offsetX).roundToInt()
             val centerY = (startY + offsetY).roundToInt()
 
-            for (dy in 0 until brush) {
-                for (dx in 0 until brush) {
-                    val column = centerX + dx - brush / 2
-                    val row = centerY + dy - brush / 2
-                    if (column >= 0 && column < w && row >= 0 && row < h) {
-                        next[row * w + column] = color
-                    }
+            stamp(next, w, h, centerX, centerY, brush, color)
+        }
+    }
+
+    // Радужная кисть меняет цвет для каждой следующей клетки мазка.
+    fun rainbowStroke(
+        pixels: IntArray, w: Int, h: Int, x: Int, y: Int,
+        previous: Pair<Int, Int>?, brush: Int, startIndex: Int
+    ): Int {
+        var index = startIndex
+        val startX = if (previous == null) x else previous.first
+        val startY = if (previous == null) y else previous.second
+        val dx = x - startX
+        val dy = y - startY
+        val steps = maxOf(abs(dx), abs(dy))
+
+        if (steps == 0) {
+            stamp(pixels, w, h, x, y, brush, rainbowColors[index])
+            return (index + 1) % rainbowColors.size
+        }
+
+        // Начальная клетка уже закрашена предыдущим движением.
+        for (i in 1..steps) {
+            val centerX = (startX + dx * i.toFloat() / steps).roundToInt()
+            val centerY = (startY + dy * i.toFloat() / steps).roundToInt()
+            stamp(pixels, w, h, centerX, centerY, brush, rainbowColors[index])
+            index = (index + 1) % rainbowColors.size
+        }
+        return index
+    }
+
+    // Закрашиваем квадрат выбранного размера вокруг клетки.
+    private fun stamp(
+        pixels: IntArray, w: Int, h: Int, x: Int, y: Int, brush: Int, color: Int
+    ) {
+        for (dy in 0 until brush) {
+            for (dx in 0 until brush) {
+                val column = x + dx - brush / 2
+                val row = y + dy - brush / 2
+                if (column >= 0 && column < w && row >= 0 && row < h) {
+                    pixels[row * w + column] = color
                 }
             }
         }

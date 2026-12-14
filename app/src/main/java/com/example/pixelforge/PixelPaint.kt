@@ -3,9 +3,6 @@ package com.example.pixelforge
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,7 +26,10 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
     val redo = remember { mutableStateListOf<IntArray>() }
     var tool by remember { mutableStateOf("Кисть") }
     var color by remember { mutableIntStateOf(0xFF000000.toInt()) }
-    var hex by remember { mutableStateOf("000000") }
+    var colorDialog by remember { mutableStateOf(false) }
+    val customColors = remember { mutableStateListOf<Int>() }
+    var rainbowIndex by remember { mutableIntStateOf(0) }
+    var beforeRainbow by remember { mutableIntStateOf(0) }
     var brush by remember { mutableIntStateOf(1) }
     var grid by remember { mutableStateOf(true) }
     var pan by remember { mutableStateOf(false) }
@@ -41,6 +41,7 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
     // Запоминаем рисунок до начала мазка.
     fun startStroke() {
         beforeStroke = pixels
+        beforeRainbow = rainbowIndex
     }
 
     // При масштабировании отменяем начатый мазок.
@@ -49,6 +50,7 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
         if (previous != null) {
             if (cancelled) {
                 pixels = previous
+                rainbowIndex = beforeRainbow
             } else if (pixels !== previous) {
                 undo.add(previous)
                 if (undo.size > 10) undo.removeAt(0)
@@ -56,6 +58,7 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
             }
         }
         beforeStroke = null
+        if (!cancelled && tool == "Пипетка") tool = "Кисть"
     }
     // Применяем выбранный инструмент к клетке.
     fun paint(x: Int,y: Int, previous: Pair<Int,Int>?) {
@@ -63,12 +66,15 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
         if (tool == "Пипетка") {
             val index = y * w + x
             color = pixels[index]
-            hex = "%06X".format(color and 0xFFFFFF)
             return
         }
         val next = pixels.copyOf()
         if (tool == "Заливка") {
-            PixelLogic.fill(next,w,h,x,y,color)
+            PixelLogic.fill(next, w, h, x, y, color)
+        } else if (tool == "Радуга") {
+            rainbowIndex = PixelLogic.rainbowStroke(
+                next, w, h, x, y, previous, brush, rainbowIndex
+            )
         } else {
             val paintColor = if (tool == "Ластик") 0 else color
             PixelLogic.stroke(next, w, h, x, y, previous, brush, paintColor)
@@ -103,7 +109,9 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                 Box {
                     IconButton(onClick={toolsOpen=true}) { ForgeIcon("tools", "Выбор инструмента: $tool") }
                     DropdownMenu(expanded=toolsOpen,onDismissRequest={toolsOpen=false}) {
-                        val tools = listOf("Кисть", "Ластик", "Заливка", "Пипетка", "Перемещение")
+                        val tools = listOf(
+                            "Кисть", "Ластик", "Заливка", "Пипетка", "Радуга", "Перемещение"
+                        )
                         for (t in tools) {
                             DropdownMenuItem(
                                 text = { Text(t) },
@@ -140,13 +148,55 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                 bitmap = bitmap,
                 grid = grid,
                 panMode = pan,
-                continuous = tool == "Кисть" || tool == "Ластик",
+                continuous = tool == "Кисть" || tool == "Ластик" || tool == "Радуга",
                 onStart = { startStroke() },
                 onPaint = { x, y, previous -> paint(x, y, previous) },
                 onFinish = { cancelled -> finishStroke(cancelled) },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
             Text("Два пальца — масштаб и перемещение")
+
+            // Быстрый выбор цвета и инструментов.
+            val previewColor = if (tool == "Радуга") {
+                PixelLogic.rainbowColors[rainbowIndex]
+            } else {
+                color
+            }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedButton(onClick = { colorDialog = true }) {
+                    Box(Modifier.size(20.dp).background(Color(previewColor)))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Цвет")
+                }
+                TextButton(onClick = {
+                    tool = "Пипетка"
+                    pan = false
+                }) {
+                    Text("Пипетка")
+                }
+                TextButton(onClick = {
+                    tool = if (tool == "Радуга") "Кисть" else "Радуга"
+                    pan = false
+                }) {
+                    Text(if (tool == "Радуга") "Радуга ✓" else "Радуга")
+                }
+            }
+            if (colorDialog) {
+                ColorPickerDialog(
+                    initialColor = color,
+                    onClose = { colorDialog = false },
+                    onSelect = { selected ->
+                        color = selected
+                        if (!customColors.contains(selected)) {
+                            customColors.add(selected)
+                            if (customColors.size > 12) customColors.removeAt(0)
+                        }
+                        tool = "Кисть"
+                        pan = false
+                        colorDialog = false
+                    }
+                )
+            }
             TextButton(onClick = { settingsOpen = !settingsOpen }) {
                 val title = if (settingsOpen) "Скрыть настройки кисти" else "Настройки кисти ▾"
                 Text(title)
@@ -161,35 +211,16 @@ fun PixelPaint(source: Bitmap, onCancel: () -> Unit, onApply: (Bitmap) -> Unit) 
                     steps = 6
                 )
                 val colors = listOf(
-                    0xFF000000, 0xFFFFFFFF, 0xFFFF4444, 0xFFFFAA00,
-                    0xFFFFFF00, 0xFF44BB55, 0xFF4488FF, 0xFFAA55DD
+                    0xFF000000.toInt(), 0xFFFFFFFF.toInt(),
+                    0xFFFF4444.toInt(), 0xFFFFAA00.toInt(),
+                    0xFFFFFF00.toInt(), 0xFF44BB55.toInt(),
+                    0xFF4488FF.toInt(), 0xFFAA55DD.toInt()
                 )
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    for (c in colors) {
-                        Box(
-                            Modifier.size(36.dp)
-                                .background(Color(c.toInt()))
-                                .clickable {
-                                    color = c.toInt()
-                                    hex = "%06X".format(color and 0xFFFFFF)
-                                }
-                        )
-                    }
+                ColorSwatches(colors + customColors) { selected ->
+                    color = selected
+                    tool = "Кисть"
+                    pan = false
                 }
-                OutlinedTextField(
-                    value = hex,
-                    onValueChange = { text ->
-                        hex = text.filter { c -> c in "0123456789abcdefABCDEF" }.take(6)
-                        if (hex.length == 6) {
-                            color = 0xFF000000.toInt() or hex.toInt(16)
-                        }
-                    },
-                    label = { Text("Цвет RGB (HEX)") },
-                    singleLine = true
-                )
             }
         }
     }
