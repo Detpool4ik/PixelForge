@@ -9,8 +9,18 @@ import android.graphics.Paint
 
 object ImageProcessor {
     // Цветовые настройки применяются к уменьшенной картинке до увеличения.
-    fun process(source: Bitmap, size: Int, brightness: Int, contrast: Int,
-                saturation: Int, grayscale: Boolean, palette: String = "Оригинал", limit: Int = 0, gridOnly: Boolean = false): Bitmap {
+    fun process(
+        source: Bitmap,
+        size: Int,
+        brightness: Int,
+        contrast: Int,
+        saturation: Int,
+        grayscale: Boolean,
+        palette: String = "Оригинал",
+        limit: Int = 0,
+        gridOnly: Boolean = false
+    ): Bitmap {
+        // Уменьшаем изображение до размера пиксельной сетки.
         val width = maxOf(1, source.width / size)
         val height = maxOf(1, source.height / size)
         val small = Bitmap.createScaledBitmap(source, width, height, true)
@@ -54,6 +64,7 @@ object ImageProcessor {
         return colors.toIntArray()
     }
 
+    // Заменяем каждый пиксель ближайшим цветом палитры.
     private fun applyPalette(bitmap: Bitmap, style: String, limit: Int, grayscale: Boolean) {
         val colors = when {
             grayscale || style == "Grayscale" -> IntArray(if (limit == 0) 256 else limit) { i ->
@@ -61,7 +72,12 @@ object ImageProcessor {
                 Color.rgb(v, v, v)
             }
             style == "Game Boy" -> intArrayOf(0x0F380F, 0x306230, 0x8BAC0F, 0x9BBC0F)
-            style == "Retro" -> intArrayOf(0x000000, 0x1D2B53, 0x7E2553, 0x008751, 0xAB5236, 0x5F574F, 0xC2C3C7, 0xFFF1E8, 0xFF004D, 0xFFA300, 0xFFEC27, 0x00E436, 0x29ADFF, 0x83769C, 0xFF77A8, 0xFFCCAA)
+            style == "Retro" -> intArrayOf(
+                0x000000, 0x1D2B53, 0x7E2553, 0x008751,
+                0xAB5236, 0x5F574F, 0xC2C3C7, 0xFFF1E8,
+                0xFF004D, 0xFFA300, 0xFFEC27, 0x00E436,
+                0x29ADFF, 0x83769C, 0xFF77A8, 0xFFCCAA
+            )
             style == "Sepia" -> intArrayOf(0x24160E, 0x63432B, 0xA67C52, 0xE2C49A, 0xFFF0D5)
             limit > 0 -> rgbPalette(limit)
             else -> return

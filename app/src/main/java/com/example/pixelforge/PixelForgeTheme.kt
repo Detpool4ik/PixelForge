@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
+// Выбор светлой или тёмной темы.
 @Composable
 fun PixelForgeTheme(content: @Composable () -> Unit) {
     val colors = if (isSystemInDarkTheme()) {

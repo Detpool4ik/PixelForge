@@ -21,6 +21,7 @@ fun PixelSizePanel(size: Int, width: Int, height: Int, onSize: (Int) -> Unit) {
 }
 
 @Composable
+// Ползунки яркости, контраста и насыщенности.
 fun ColorPanel(brightness: Int, contrast: Int, saturation: Int, grayscale: Boolean,
                onBrightness: (Int) -> Unit, onContrast: (Int) -> Unit,
                onSaturation: (Int) -> Unit, onGrayscale: (Boolean) -> Unit) {
@@ -30,7 +31,12 @@ fun ColorPanel(brightness: Int, contrast: Int, saturation: Int, grayscale: Boole
     Text("Контрастность: $contrast")
     Slider(contrast.toFloat(), { value -> onContrast(value.roundToInt()) }, valueRange = -100f..100f)
     Text("Насыщенность: $saturation%")
-    Slider(saturation.toFloat(), { value -> onSaturation(value.roundToInt()) }, valueRange = 0f..200f, enabled = !grayscale)
+    Slider(
+        saturation.toFloat(),
+        { value -> onSaturation(value.roundToInt()) },
+        valueRange = 0f..200f,
+        enabled = !grayscale
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Switch(grayscale, onGrayscale)
         Spacer(Modifier.width(8.dp))
@@ -39,6 +45,7 @@ fun ColorPanel(brightness: Int, contrast: Int, saturation: Int, grayscale: Boole
 }
 
 @Composable
+// Выбор палитры и количества цветов.
 fun PalettePanel(palette: String, limit: Int, grayscale: Boolean,
                  onPalette: (String) -> Unit, onLimit: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }

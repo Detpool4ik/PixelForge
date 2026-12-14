@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun EditorScreen() {
+    // Данные редактора и настройки приложения.
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ProjectStore(context.applicationContext) }
@@ -39,6 +40,7 @@ fun EditorScreen() {
     var grayscale by remember { mutableStateOf(false) }
     var palette by remember { mutableStateOf("Оригинал") }
     var limit by remember { mutableIntStateOf(0) }
+    // Возвращаем исходные значения фильтров.
     fun reset() {
         palette = "Оригинал"
         limit = 0
@@ -51,6 +53,7 @@ fun EditorScreen() {
     var original by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    // Загрузка фотографии через системное окно.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             loading = true
@@ -68,12 +71,23 @@ fun EditorScreen() {
     }
     val current = image
     var painting by remember { mutableStateOf(false) }
-    var edited by remember(current, size, brightness, contrast, saturation, grayscale, palette, limit) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    val grid by produceState<android.graphics.Bitmap?>(null, current, size, brightness, contrast, saturation, grayscale, palette, limit) {
+    // Ручные правки сбрасываются при изменении фильтров.
+    var edited by remember(
+        current, size, brightness, contrast, saturation, grayscale, palette, limit
+    ) {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+    // Обрабатываем фото отдельно от интерфейса.
+    val grid by produceState<android.graphics.Bitmap?>(
+        null, current, size, brightness, contrast, saturation, grayscale, palette, limit
+    ) {
         value = null
         if (current != null) {
             value = withContext(Dispatchers.Default) {
-                ImageProcessor.process(current.bitmap, size, brightness, contrast, saturation, grayscale, palette, limit, gridOnly = true)
+                ImageProcessor.process(
+                    current.bitmap, size, brightness, contrast,
+                    saturation, grayscale, palette, limit, gridOnly = true
+                )
             }
         }
     }
@@ -92,9 +106,18 @@ fun EditorScreen() {
     var info by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     if (painting && result != null) {
-        PixelPaint(result, onCancel = { painting = false }, onApply = { edited = it; original = false; painting = false })
+        PixelPaint(
+            result,
+            onCancel = { painting = false },
+            onApply = {
+                edited = it
+                original = false
+                painting = false
+            }
+        )
         return
     }
+    // Основной экран и панель инструментов.
     Scaffold { padding ->
         val screenModifier = Modifier.fillMaxSize()
             .padding(padding)
@@ -113,28 +136,75 @@ fun EditorScreen() {
                 TextButton(onClick = { saveDialog = true }, enabled = result != null) { Text("Сохранить проект") }
                 TextButton(onClick = { settings = true }) { Text("Настройки") }
             }
-            if (settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text("Настройки") }, text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = autoSave, onCheckedChange = { autoSave = it; prefs.edit().putBoolean("autosave", it).apply() })
-                    Text("Автосохранение проектов")
-                }
-            }, confirmButton = { TextButton(onClick = { settings = false }) { Text("Закрыть") } })
+            // Настройки, сохранение и открытие проектов.
+            if (settings) {
+                AlertDialog(
+                    onDismissRequest = { settings = false },
+                    title = { Text("Настройки") },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = autoSave,
+                                onCheckedChange = {
+                                    autoSave = it
+                                    prefs.edit().putBoolean("autosave", it).apply()
+                                }
+                            )
+                            Text("Автосохранение проектов")
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { settings = false }) { Text("Закрыть") }
+                    }
+                )
+            }
             if (saveDialog) {
                 var name by remember { mutableStateOf(projectName) }
-                AlertDialog(onDismissRequest = { saveDialog = false }, title = { Text("Сохранить проект") }, text = { OutlinedTextField(name, { name = it }, label = { Text("Название") }) }, confirmButton = {
-                    TextButton(enabled = name.isNotBlank(), onClick = {
-                        try { if (result != null) {
-                            projectId = store.save(projectId, name.trim(), result)
-                            projectName = name.trim()
-                        }; saveDialog = false }
-                        catch (e: Exception) { error = "Ошибка сохранения"; saveDialog = false }
-                    }) { Text("Сохранить") }
-                })
+                AlertDialog(
+                    onDismissRequest = { saveDialog = false },
+                    title = { Text("Сохранить проект") },
+                    text = {
+                        OutlinedTextField(name, { name = it }, label = { Text("Название") })
+                    },
+                    confirmButton = {
+                        TextButton(enabled = name.isNotBlank(), onClick = {
+                            try {
+                                if (result != null) {
+                                    projectId = store.save(projectId, name.trim(), result)
+                                    projectName = name.trim()
+                                }
+                            } catch (e: Exception) {
+                                error = "Ошибка сохранения"
+                            }
+                            saveDialog = false
+                        }) {
+                            Text("Сохранить")
+                        }
+                    }
+                )
             }
-            if (gallery) ProjectsDialog(store, onClose = { gallery = false }, onOpen = { p ->
-                try { image = store.open(p); reset(); size = 1; projectId = p.id; projectName = p.name; original = false; gallery = false }
-                catch (e: Exception) { error = "Ошибка открытия"; gallery = false }
-            }, onChanged = { id -> if (projectId == id) { projectId = null } })
+            if (gallery) {
+                ProjectsDialog(
+                    store,
+                    onClose = { gallery = false },
+                    onOpen = { p ->
+                        try {
+                            image = store.open(p)
+                            reset()
+                            size = 1
+                            projectId = p.id
+                            projectName = p.name
+                            original = false
+                        } catch (e: Exception) {
+                            error = "Ошибка открытия"
+                        }
+                        gallery = false
+                    },
+                    onChanged = { id ->
+                        if (projectId == id) projectId = null
+                    }
+                )
+            }
             if (current == null) Button(onClick = { picker.launch("image/*") }, enabled = !loading,
                 modifier = Modifier.fillMaxWidth()) { Text("Открыть изображение") }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -148,6 +218,7 @@ fun EditorScreen() {
                         Text("Рабочая копия: ${current.bitmap.width} × ${current.bitmap.height}")
                     }
                 }, confirmButton = { TextButton(onClick = { info = false }) { Text("Закрыть") } })
+                // Переключение оригинала и результата.
                 val preview = if (original || result == null) current.bitmap else result
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     val painter = androidx.compose.ui.graphics.painter.BitmapPainter(
@@ -169,13 +240,25 @@ fun EditorScreen() {
                             val titles = listOf("Пиксели", "Цвет", "Палитра", "Экспорт")
                             for (index in titles.indices) {
                                 val title = titles[index]
-                                DropdownMenuItem(text = { Text(title) }, onClick = { section = index; menu = false })
+                                DropdownMenuItem(
+                                    text = { Text(title) },
+                                    onClick = {
+                                        section = index
+                                        menu = false
+                                    }
+                                )
                             }
                         }
                     }
                     IconButton(onClick = { painting = true }, enabled = result != null) { ForgeIcon("brush", "Pixel Paint") }
                     IconButton(onClick = { section = if (section == 3) -1 else 3 }) { ForgeIcon("save", "Экспорт") }
-                    IconButton(onClick = { reset(); edited = null; original = false }) { ForgeIcon("undo", "Сброс") }
+                    IconButton(onClick = {
+                        reset()
+                        edited = null
+                        original = false
+                    }) {
+                        ForgeIcon("undo", "Сброс")
+                    }
                     if (section >= 0) IconButton(onClick = { section = -1 }) { ForgeIcon("close", "Скрыть настройки") }
                 }
                 if (edited != null) Text("Изменение фильтров сбросит ручные правки.")
@@ -185,15 +268,44 @@ fun EditorScreen() {
                         original = false
                     }
                     1 -> ColorPanel(brightness, contrast, saturation, grayscale,
-                        { brightness = it; original = false },
-                        { contrast = it; original = false },
-                        { saturation = it; original = false },
-                        { grayscale = it; original = false })
+                        {
+                            brightness = it
+                            original = false
+                        },
+                        {
+                            contrast = it
+                            original = false
+                        },
+                        {
+                            saturation = it
+                            original = false
+                        },
+                        {
+                            grayscale = it
+                            original = false
+                        })
                     2 -> PalettePanel(palette, limit, grayscale,
-                        { palette = it; original = false },
-                        { limit = it; original = false })
+                        {
+                            palette = it
+                            original = false
+                        },
+                        {
+                            limit = it
+                            original = false
+                        })
                 }
-                if (section in 0..2) OutlinedButton(onClick = { reset(); edited = null; original = false }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить настройки") }
+                if (section in 0..2) {
+                    OutlinedButton(
+                        onClick = {
+                            reset()
+                            edited = null
+                            original = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Сбросить настройки")
+                    }
+                }
                 if (section == 3) {
                     ExportPanel(current.bitmap.width, current.bitmap.height, result, loading)
                 }

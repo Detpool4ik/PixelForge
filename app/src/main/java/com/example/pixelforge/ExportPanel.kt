@@ -34,6 +34,7 @@ fun ExportPanel(sourceWidth: Int, sourceHeight: Int, result: Bitmap?, loading: B
     var message by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<ExportRequest?>(null) }
 
+    // Записываем выбранный формат в файл.
     fun save(uri: Uri?) {
         val request = pending
         pending = null
@@ -54,9 +55,16 @@ fun ExportPanel(sourceWidth: Int, sourceHeight: Int, result: Bitmap?, loading: B
         }
     }
 
-    val png = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { save(it) }
-    val jpeg = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { save(it) }
-    val webp = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/webp")) { save(it) }
+    // Системные окна для выбора места сохранения.
+    val png = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { save(it) }
+    val jpeg = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { save(it) }
+    val webp = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/webp")
+    ) { save(it) }
     Text("Экспорт")
     Row {
         for (item in listOf("PNG", "JPEG", "WebP")) {

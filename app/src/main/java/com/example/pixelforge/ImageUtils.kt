@@ -15,6 +15,7 @@ object ImageUtils {
         val resolver = context.contentResolver
         var name = "Изображение"
         var bytes = -1L
+        // Читаем имя и размер файла.
         val metadata = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
             null, null, null)
         if (metadata != null) metadata.use { cursor ->
