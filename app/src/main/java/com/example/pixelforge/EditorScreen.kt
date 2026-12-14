@@ -99,7 +99,11 @@ fun EditorScreen() {
         val bitmap = result
         if (autoSave && id != null && bitmap != null) {
             kotlinx.coroutines.delay(800)
-            try { store.save(id, projectName, bitmap) } catch (e: Exception) { error = "Ошибка автосохранения" }
+            try {
+                store.save(id, projectName, bitmap)
+            } catch (e: Exception) {
+                error = "Ошибка автосохранения"
+            }
         }
     }
     var section by remember { mutableIntStateOf(-1) }
@@ -126,14 +130,24 @@ fun EditorScreen() {
         Column(screenModifier,
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("PixelForge", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = { picker.launch("image/*") }, enabled = !loading) { ForgeIcon("open", "Открыть") }
-                IconButton(onClick = { info = true }, enabled = current != null) { ForgeIcon("info", "Информация") }
+                Text(
+                    "PixelForge",
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { picker.launch("image/*") }, enabled = !loading) {
+                    ForgeIcon("open", "Открыть")
+                }
+                IconButton(onClick = { info = true }, enabled = current != null) {
+                    ForgeIcon("info", "Информация")
+                }
             }
             
             Row {
                 TextButton(onClick = { gallery = true }) { Text("Проекты") }
-                TextButton(onClick = { saveDialog = true }, enabled = result != null) { Text("Сохранить проект") }
+                TextButton(onClick = { saveDialog = true }, enabled = result != null) {
+                    Text("Сохранить проект")
+                }
                 TextButton(onClick = { settings = true }) { Text("Настройки") }
             }
             // Настройки, сохранение и открытие проектов.
@@ -210,17 +224,35 @@ fun EditorScreen() {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             if (current != null) {
-                if (info) AlertDialog(onDismissRequest = { info = false }, title = { Text("Изображение") }, text = {
-                    Column {
-                        Text(current.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${current.width} × ${current.height} px · ${current.format}")
-                        Text(if (current.bytes >= 0) "Размер: ${current.bytes / 1024} КБ" else "Размер неизвестен")
-                        Text("Рабочая копия: ${current.bitmap.width} × ${current.bitmap.height}")
-                    }
-                }, confirmButton = { TextButton(onClick = { info = false }) { Text("Закрыть") } })
+                if (info) {
+                    AlertDialog(
+                        onDismissRequest = { info = false },
+                        title = { Text("Изображение") },
+                        text = {
+                            Column {
+                                Text(current.name, style = MaterialTheme.typography.titleMedium)
+                                Text("${current.width} × ${current.height} px · ${current.format}")
+                                if (current.bytes >= 0) {
+                                    Text("Размер: ${current.bytes / 1024} КБ")
+                                } else {
+                                    Text("Размер неизвестен")
+                                }
+                                Text("Рабочая копия: ${current.bitmap.width} × ${current.bitmap.height}")
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { info = false }) { Text("Закрыть") }
+                        }
+                    )
+                }
                 // Переключение оригинала и результата.
                 val preview = if (original || result == null) current.bitmap else result
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Card(
+                    Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
                     val painter = androidx.compose.ui.graphics.painter.BitmapPainter(
                         preview.asImageBitmap(), filterQuality = FilterQuality.None)
                     val previewModifier = Modifier.fillMaxWidth()
@@ -230,8 +262,16 @@ fun EditorScreen() {
                 }
                 if (result == null && !original) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = original, onClick = { original = true }, label = { Text("Оригинал") })
-                    FilterChip(selected = !original, onClick = { original = false }, label = { Text("Результат") })
+                    FilterChip(
+                        selected = original,
+                        onClick = { original = true },
+                        label = { Text("Оригинал") }
+                    )
+                    FilterChip(
+                        selected = !original,
+                        onClick = { original = false },
+                        label = { Text("Результат") }
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
@@ -250,8 +290,12 @@ fun EditorScreen() {
                             }
                         }
                     }
-                    IconButton(onClick = { painting = true }, enabled = result != null) { ForgeIcon("brush", "Pixel Paint") }
-                    IconButton(onClick = { section = if (section == 3) -1 else 3 }) { ForgeIcon("save", "Экспорт") }
+                    IconButton(onClick = { painting = true }, enabled = result != null) {
+                        ForgeIcon("brush", "Pixel Paint")
+                    }
+                    IconButton(onClick = { section = if (section == 3) -1 else 3 }) {
+                        ForgeIcon("save", "Экспорт")
+                    }
                     IconButton(onClick = {
                         reset()
                         edited = null
@@ -259,7 +303,11 @@ fun EditorScreen() {
                     }) {
                         ForgeIcon("undo", "Сброс")
                     }
-                    if (section >= 0) IconButton(onClick = { section = -1 }) { ForgeIcon("close", "Скрыть настройки") }
+                    if (section >= 0) {
+                        IconButton(onClick = { section = -1 }) {
+                            ForgeIcon("close", "Скрыть настройки")
+                        }
+                    }
                 }
                 if (edited != null) Text("Изменение фильтров сбросит ручные правки.")
                 when (section) {

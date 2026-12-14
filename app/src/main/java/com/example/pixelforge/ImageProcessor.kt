@@ -43,7 +43,10 @@ object ImageProcessor {
         paint.colorFilter = ColorMatrixColorFilter(matrix)
         Canvas(colored).drawBitmap(small, 0f, 0f, paint)
         applyPalette(colored, palette, limit, grayscale)
-        return if (gridOnly) colored else Bitmap.createScaledBitmap(colored, source.width, source.height, false)
+        if (gridOnly) return colored
+        return Bitmap.createScaledBitmap(
+            colored, source.width, source.height, false
+        )
     }
 
     // Палитра с равномерным распределением уровней RGB.
